@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مغامرة حسام المتجاوبة</title>
+<style>
+body { font-family:'Tajawal',sans-serif; margin:0; padding:0; text-align:center; background:#111; color:#fff; overflow:hidden;}
+.container { display:flex; flex-direction:column; justify-content:center; align-items:center; height:100vh; transition:opacity 0.5s; opacity:1;}
+.hidden { display:none; opacity:0; }
+input, button { padding:15px; margin:10px; font-size:18px; border-radius:10px; border:none; }
+button { cursor:pointer; background:#ff6f61; color:#fff; transition:0.3s; }
+button:hover { background:#ff3b2e; }
+canvas { background:#222; display:block; margin:20px auto; border:2px solid #fff; touch-action: none; }
+h1 { animation:fadeIn 1s ease; font-size:1.5rem;}
+@keyframes fadeIn { from {opacity:0;} to {opacity:1;} }
+
+/* أزرار لمس للألعاب */
+.touchControls { display:flex; justify-content:center; flex-wrap:wrap; margin:10px; }
+.touchButton { width:60px; height:60px; margin:5px; font-size:20px; border-radius:50%; background:#ff6f61; color:#fff; display:flex; justify-content:center; align-items:center; user-select:none; }
+.touchButton:active { background:#ff3b2e; }
+
+/* تصميم متجاوب */
+@media (max-width:480px){
+  canvas { width:90%; height:auto; }
+  h1 { font-size:1.2rem; }
+  button,input { width:80%; font-size:16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- صفحة الرمز -->
+<div id="page1" class="container">
+<h1>أدخل الرمز للمتابعة</h1>
+<input type="text" id="codeInput" placeholder="أدخل الرمز هنا">
+<button onclick="checkCode()">تأكيد</button>
+</div>
+
+<!-- صفحة الاعتراف -->
+<div id="page2" class="container hidden">
+<h1>يا حسام اعترف إنك مازوخي</h1>
+<button onclick="exitPage()">أنا لست مازوخي</button>
+<button onclick="goToCarGame()">نعم اعترف إني مازوخي</button>
+</div>
+
+<!-- لعبة السيارات -->
+<div id="carGame" class="container hidden">
+<h1>لعبة السيارات</h1>
+<p>استخدم الأسهم ↑ ↓ ← → أو الأزرار أسفل الشاشة</p>
+<canvas id="carCanvas" width="400" height="400"></canvas>
+<div class="touchControls">
+  <div class="touchButton" onclick="moveCar('up')">↑</div>
+  <div class="touchButton" onclick="moveCar('left')">←</div>
+  <div class="touchButton" onclick="moveCar('down')">↓</div>
+  <div class="touchButton" onclick="moveCar('right')">→</div>
+</div>
+<p>النقاط: <span id="carScore">0</span></p>
+<p id="carMsg"></p>
+<audio id="carSound" src="https://www.soundjay.com/button/beep-07.wav"></audio>
+<audio id="carCrash" src="https://www.soundjay.com/button/button-10.mp3"></audio>
+<audio id="carEngine" src="https://www.soundjay.com/transport/car-engine-1.mp3"></audio>
+</div>
+
+<!-- لعبة الدودة -->
+<div id="snakeGame" class="container hidden">
+<h1>لعبة الدودة</h1>
+<p>اغضب عنك يا مازوخي - لديك 20 ثانية</p>
+<canvas id="snakeCanvas" width="400" height="400"></canvas>
+<div class="touchControls">
+  <div class="touchButton" onclick="moveSnake('up')">↑</div>
+  <div class="touchButton" onclick="moveSnake('left')">←</div>
+  <div class="touchButton" onclick="moveSnake('down')">↓</div>
+  <div class="touchButton" onclick="moveSnake('right')">→</div>
+</div>
+<p>النقاط: <span id="snakeScore">0</span></p>
+<p id="snakeMsg"></p>
+<audio id="snakeSound" src="https://www.soundjay.com/button/beep-08b.wav"></audio>
+</div>
+
+<!-- صفحة العبارة -->
+<div id="phrasePage" class="container hidden">
+<h1>غصبن عنك يا مازوخي</h1>
+<button onclick="finalPage()">إلى الصفحة الأخيرة</button>
+</div>
+
+<!-- الصفحة الأخيرة -->
+<div id="finalPage" class="container hidden">
+<h1>وتبا لك</h1>
+<p>نتائجك النهائية:</p>
+<ul>
+<li>نقاط سيارة: <span id="finalCarScore">0</span></li>
+<li>نقاط الدودة: <span id="finalSnakeScore">0</span></li>
+</ul>
+</div>
+
+<script>
+// ===== الانتقالات =====
+function fadeIn(element){ element.classList.remove('hidden'); setTimeout(()=>element.style.opacity=1,50);}
+function fadeOut(element){ element.style.opacity=0; setTimeout(()=>element.classList.add('hidden'),500); }
+
+// ===== الصفحة 1: التحقق من الرمز =====
+function checkCode(){
+    const val = document.getElementById('codeInput').value.trim();
+    if(val==="حسام"){
+        fadeOut(document.getElementById('page1'));
+        fadeIn(document.getElementById('page2'));
+    } else{ alert("رمز خاطئ!"); }
+}
+
+// ===== الصفحة 2 =====
+function exitPage(){ alert("خروج من الصفحة"); window.location.reload();}
+function goToCarGame(){ fadeOut(document.getElementById('page2')); fadeIn(document.getElementById('carGame')); startCarGame();}
+
+// ===== لعبة السيارات =====
+let carCanvas, carCtx, carX, carY, carSpeed, carScore, carObstacles, carInterval;
+let finalCarPoints=0;
+function startCarGame(){
+    carCanvas = document.getElementById('carCanvas'); carCtx = carCanvas.getContext('2d');
+    carX=180; carY=350; carSpeed=10; carScore=0;
+    document.getElementById('carScore').textContent=carScore;
+    document.getElementById('carMsg').textContent='';
+    carObstacles=[];
+    for(let i=0;i<5;i++){ carObstacles.push({x:Math.floor(Math.random()*8)*40+50, y:-i*100}); }
+    drawCar(); document.addEventListener('keydown',carMove);
+    if(carInterval) clearInterval(carInterval);
+    carInterval=setInterval(updateObstacles,100);
+}
+function drawCar(){
+    carCtx.clearRect(0,0,carCanvas.width,carCanvas.height);
+    carCtx.fillStyle="#555"; carCtx.fillRect(50,0,300,400);
+    carCtx.fillStyle="red"; carCtx.fillRect(carX,carY,40,60);
+    carCtx.fillStyle="yellow"; carCtx.fillRect(180,0,40,10);
+    carCtx.fillStyle="blue"; carObstacles.forEach(o=>carCtx.fillRect(o.x,o.y,40,40));
+}
+function carMove(e){ moveCar(e.key.replace('Arrow','').toLowerCase()); }
+function moveCar(dir){
+    const carSound=document.getElementById('carEngine');
+    if(dir==='left') carX-=carSpeed;
+    if(dir==='right') carX+=carSpeed;
+    if(dir==='up') carY-=carSpeed;
+    if(dir==='down') carY+=carSpeed;
+    carSound.play(); checkCarCollision(); drawCar();
+}
+function updateObstacles(){
+    carObstacles.forEach(o=>{ o.y+=5; if(o.y>400){ o.y=-50; o.x=Math.floor(Math.random()*8)*40+50; carScore++; document.getElementById('carScore').textContent=carScore; }});
+    checkCarCollision(); drawCar();
+}
+function checkCarCollision(){
+    const crashSound=document.getElementById('carCrash');
+    for(let o of carObstacles){
+        if(carX<o.x+40 && carX+40>o.x && carY<o.y+40 && carY+60>o.y){
+            document.getElementById('carMsg').textContent="خسرت! إعادة اللعبة...";
+            crashSound.play(); document.removeEventListener('keydown',carMove); clearInterval(carInterval); setTimeout(startCarGame,1000);
+        }
+    }
+    if(carY<=10){
+        document.getElementById('carMsg').textContent="فزت! الانتقال للعبة الدودة...";
+        document.removeEventListener('keydown',carMove); clearInterval(carInterval);
+        finalCarPoints=carScore; setTimeout(goToSnakeGame,1500);
+    }
+}
+
+// ===== لعبة الدودة مع أزرار لمس =====
+let snakeCanvas, snakeCtx, snakeSize=20, snake, food, dir, snakeInterval, snakeTimer, snakeScore, finalSnakePoints=0;
+function goToSnakeGame(){ fadeOut(document.getElementById('carGame')); fadeIn(document.getElementById('snakeGame')); startSnake(); snakeTimer=setTimeout(endSnakeGame,20000);}
+function startSnake(){
+    snakeCanvas=document.getElementById('snakeCanvas'); snakeCtx=snakeCanvas.getContext('2d');
+    snake=[{x:200,y:200}]; dir={x:0,y:0}; snakeScore=0; document.getElementById('snakeScore').textContent=snakeScore;
+    placeFood(); document.getElementById('snakeMsg').textContent=''; document.addEventListener('keydown',snakeDir);
+    if(snakeInterval) clearInterval(snakeInterval); snakeInterval=setInterval(updateSnake,200);
+}
+function placeFood(){ food={x:Math.floor(Math.random()*20)*snakeSize, y:Math.floor(Math.random()*20)*snakeSize}; }
+function snakeDir(e){ moveSnake(e.key.replace('Arrow','').toLowerCase()); document.getElementById('snakeSound').play();}
+function moveSnake(d){
+    if(d==='up' && dir.y===0) dir={x:0,y:-1};
+    if(d==='down' && dir.y===0) dir={x:0,y:1};
+    if(d==='left' && dir.x===0) dir={x:-1,y:0};
+    if(d==='right' && dir.x===0) dir={x:1,y:0};
+    document.getElementById('snakeSound').play();
+}
+function updateSnake(){
+    const head={x:snake[0].x+dir.x*snakeSize, y:snake[0].y+dir.y*snakeSize};
+    snake.unshift(head);
+    if(head.x===food.x && head.y===food.y){ placeFood(); snakeScore++; document.getElementById('snakeScore').textContent=snakeScore;}
+    else snake.pop();
+    snakeCtx.clearRect(0,0,snakeCanvas.width,snakeCanvas.height);
+    snakeCtx.fillStyle="yellow"; snakeCtx.fillRect(food.x,food.y,snakeSize,snakeSize);
+    snakeCtx.fillStyle="lime"; snake.forEach(seg=>snakeCtx.fillRect(seg.x,seg.y,snakeSize,snakeSize));
+    if(head.x<0 || head.x>=snakeCanvas.width || head.y<0 || head.y>=snakeCanvas.height || snake.slice(1).some(s=>s.x===head.x && s.y===head.y)){
+        document.getElementById('snakeMsg').textContent="خسرت! إعادة اللعبة...";
+        clearInterval(snakeInterval); clearTimeout(snakeTimer); setTimeout(startSnake,1000);
+    }
+}
+function endSnakeGame(){ clearInterval(snakeInterval); clearTimeout(snakeTimer); finalSnakePoints=snakeScore; fadeOut(document.getElementById('snakeGame')); fadeIn(document.getElementById('phrasePage')); }
+
+// ===== الصفحة الأخيرة =====
+function finalPage(){
+    fadeOut(document.getElementById('phrasePage')); fadeIn(document.getElementById('finalPage'));
+    document.getElementById('finalCarScore').textContent=finalCarPoints;
+    document.getElementById('finalSnakeScore').textContent=finalSnakePoints;
+}
+</script>
+
+</body>
+</html>
